@@ -1,13 +1,6 @@
 package eu.dissco.core.datacitepublisher.web;
 
 import eu.dissco.core.datacitepublisher.properties.DataCiteConnectionProperties;
-import java.io.IOException;
-import java.io.InterruptedIOException;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
@@ -16,10 +9,18 @@ import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+
 /**
- * Added this Pacer class to ensure we keep under the rate limit of DataCite
- * We manage the happy flow so that we can also lower the requests if the rate limit lowers
- * For the unhappy flow we have two flows
+ * Added this Pacer class to ensure we keep under the rate limit of DataCite We manage the
+ * happy flow so that we can also lower the requests if the rate limit lowers For the
+ * unhappy flow we have two flows:
  * 1. A 429 (rate-limit) we will check the Retry-After header and pause until we should be safe
  * 2. On other 4XX and 5XX we will continue but at a lower configurable pace
  */
