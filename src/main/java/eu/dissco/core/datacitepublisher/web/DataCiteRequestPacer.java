@@ -74,7 +74,7 @@ public class DataCiteRequestPacer implements ClientHttpRequestInterceptor {
 		}
 	}
 
-	Duration retryAfter(String headerValue) {
+	private Duration retryAfter(String headerValue) {
 		var wait = parseRetryAfter(headerValue);
 		if (wait == null || wait.isNegative()) {
 			wait = properties.getErrorPause();

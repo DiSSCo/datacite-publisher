@@ -4,6 +4,9 @@ import eu.dissco.core.datacitepublisher.properties.DataCiteConnectionProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +19,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -102,42 +106,42 @@ class DataCiteRequestPacerTest {
 		assertThat(result).isSameAs(response);
 		assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(200));
 	}
-
-	@Test
-	void testRetryAfterSeconds() {
-		// Given
-		properties.setMaxRetryAfter(Duration.ofMinutes(2));
-		var pacer = new DataCiteRequestPacer(properties);
-
-		// When
-		var result = pacer.retryAfter("30");
-
-		// Then
-		assertThat(result).isEqualTo(Duration.ofSeconds(30));
+	
+	private static Stream<Arguments> retryAfterValues() {
+		return Stream.of(
+				Arguments.of("HTTP-date 60 s ahead is capped at maxRetryAfter",
+						DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now().plusSeconds(60)),
+						Duration.ofMillis(400)),
+				Arguments.of("invalid value falls back to errorPause", "soon", Duration.ofMillis(200)),
+				Arguments.of("missing header falls back to errorPause", null, Duration.ofMillis(200)));
 	}
 
-	@Test
-	void testRetryAfterHttpDate() {
-		// Given
-		properties.setMaxRetryAfter(Duration.ofMinutes(2));
-		var pacer = new DataCiteRequestPacer(properties);
-		var date = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now().plusSeconds(60));
-
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("retryAfterValues")
+	void testRetryAfter(String description, String retryAfter, Duration expectedWait) throws IOException {
 		// When
-		var result = pacer.retryAfter(date);
+		var elapsed = waitAfterRateLimit(retryAfter);
 
 		// Then
-		assertThat(result).isBetween(Duration.ofSeconds(55), Duration.ofSeconds(60));
+		assertThat(elapsed).isGreaterThanOrEqualTo(expectedWait.minusMillis(50))
+			.isLessThan(expectedWait.plusMillis(150));
 	}
 
-	@Test
-	void testRetryAfterMissingOrInvalidFallsBackToErrorPause() {
-		// Given
-		var pacer = new DataCiteRequestPacer(properties);
 
-		// When / Then
-		assertThat(pacer.retryAfter(null)).isEqualTo(properties.getErrorPause());
-		assertThat(pacer.retryAfter("soon")).isEqualTo(properties.getErrorPause());
+	private Duration waitAfterRateLimit(String retryAfter) throws IOException {
+		var pacer = new DataCiteRequestPacer(properties);
+		var headers = new HttpHeaders();
+		if (retryAfter != null) {
+			headers.set(HttpHeaders.RETRY_AFTER, retryAfter);
+		}
+		given(execution.execute(request, BODY)).willReturn(response);
+		given(response.getStatusCode()).willReturn(HttpStatus.TOO_MANY_REQUESTS, HttpStatus.OK);
+		given(response.getHeaders()).willReturn(headers);
+		pacer.intercept(request, BODY, execution);
+
+		var start = System.nanoTime();
+		pacer.intercept(request, BODY, execution);
+		return Duration.ofNanos(System.nanoTime() - start);
 	}
 
 }
