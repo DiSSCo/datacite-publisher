@@ -20,9 +20,9 @@ import java.time.format.DateTimeParseException;
 /**
  * Added this Pacer class to ensure we keep under the rate limit of DataCite We manage the
  * happy flow so that we can also lower the requests if the rate limit lowers For the
- * unhappy flow we have two flows:
- * 1. A 429 (rate-limit) we will check the Retry-After header and pause until we should be safe
- * 2. On other 4XX and 5XX we will continue but at a lower configurable pace
+ * unhappy flow we have two flows: 1. A 429 (rate-limit) we will check the Retry-After
+ * header and pause until we should be safe 2. On other 4XX and 5XX we will continue but
+ * at a lower configurable pace
  */
 @Slf4j
 public class DataCiteRequestPacer implements ClientHttpRequestInterceptor {

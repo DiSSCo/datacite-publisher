@@ -106,7 +106,7 @@ class DataCiteRequestPacerTest {
 		assertThat(result).isSameAs(response);
 		assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(200));
 	}
-	
+
 	private static Stream<Arguments> retryAfterValues() {
 		return Stream.of(
 				Arguments.of("HTTP-date 60 s ahead is capped at maxRetryAfter",
@@ -126,7 +126,6 @@ class DataCiteRequestPacerTest {
 		assertThat(elapsed).isGreaterThanOrEqualTo(expectedWait.minusMillis(50))
 			.isLessThan(expectedWait.plusMillis(150));
 	}
-
 
 	private Duration waitAfterRateLimit(String retryAfter) throws IOException {
 		var pacer = new DataCiteRequestPacer(properties);
