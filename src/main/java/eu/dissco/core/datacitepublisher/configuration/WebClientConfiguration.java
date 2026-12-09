@@ -7,9 +7,11 @@ import eu.dissco.core.datacitepublisher.client.DataCiteClient;
 import eu.dissco.core.datacitepublisher.client.DoiClient;
 import eu.dissco.core.datacitepublisher.exceptions.DataCiteApiException;
 import eu.dissco.core.datacitepublisher.exceptions.DataCiteConflictException;
+import eu.dissco.core.datacitepublisher.exceptions.DataCiteRateLimitException;
 import eu.dissco.core.datacitepublisher.exceptions.DoiResolutionException;
 import eu.dissco.core.datacitepublisher.properties.DataCiteConnectionProperties;
 import eu.dissco.core.datacitepublisher.properties.DoiConnectionProperties;
+import eu.dissco.core.datacitepublisher.web.DataCiteRequestPacer;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,10 +43,14 @@ public class WebClientConfiguration {
 			.defaultHeader(HttpHeaders.CONTENT_TYPE, "application/vnd.api+json")
 			.defaultHeaders(header -> header.setBasicAuth(dataciteProperties.getRepositoryId(),
 					dataciteProperties.getPassword()))
+			.requestInterceptor(new DataCiteRequestPacer(dataciteProperties))
 			.defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
 				var body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
 				var status = response.getStatusCode();
 				log.error("An error has occurred with the datacite API. Status: {}, body: {}", status, body);
+				if (HttpStatus.TOO_MANY_REQUESTS.equals(status)) {
+					throw sneakyThrow(new DataCiteRateLimitException("DataCite rate limit reached"));
+				}
 				if (HttpStatus.UNPROCESSABLE_CONTENT.equals(status) && isConflictException(body)) {
 					throw sneakyThrow(new DataCiteConflictException("DOI has already been taken"));
 				}
