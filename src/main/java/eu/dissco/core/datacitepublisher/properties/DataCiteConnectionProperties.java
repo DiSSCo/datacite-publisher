@@ -32,6 +32,6 @@ public class DataCiteConnectionProperties {
 	private Duration errorPause = Duration.ofSeconds(1);
 
 	@NotNull
-	private Duration maxRetryAfter = Duration.ofMinutes(2);
+	private Duration rateLimitPause = Duration.ofMinutes(2);
 
 }
